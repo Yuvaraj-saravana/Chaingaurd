@@ -12,9 +12,12 @@ import {
   Clock, 
   FileCode,
   Globe,
-  Database
+  Database,
+  ExternalLink
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import api from '../../services/api';
+import { getSavedSepoliaTxs, getContractAddress, ETHERSCAN_BASE_URL } from '../../services/sepoliaService';
 
 export default function BlockchainExplorerModal({ paperId = null, onClose }) {
   const { token } = useAuth();
@@ -31,36 +34,23 @@ export default function BlockchainExplorerModal({ paperId = null, onClose }) {
     setLoading(true);
     setError(null);
     try {
-      // 1. Fetch Network Status
-      const statusRes = await fetch('http://localhost:5000/api/blockchain/status', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const statusData = await statusRes.json();
-      if (statusData.data) setStatus(statusData.data);
+      const [statusRes, verifyRes] = await Promise.all([
+        api.get('/blockchain/status'),
+        api.get('/blockchain/verify-chain')
+      ]);
 
-      // 2. Fetch Ledger Chain Verification
-      const verifyRes = await fetch('http://localhost:5000/api/blockchain/verify-chain', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const verifyData = await verifyRes.json();
-      if (verifyData.data) setVerification(verifyData.data);
+      if (statusRes.data?.data) setStatus(statusRes.data.data);
+      if (verifyRes.data?.data) setVerification(verifyRes.data.data);
 
-      // 3. Fetch History (specific paper or all system blocks)
       if (paperId) {
-        const historyRes = await fetch(`http://localhost:5000/api/blockchain/transactions/${paperId}`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        const historyData = await historyRes.json();
-        if (historyData.history) setHistory(historyData.history);
+        const historyRes = await api.get(`/blockchain/transactions/${paperId}`);
+        if (historyRes.data?.history) setHistory(historyRes.data.history);
       } else {
-        const blocksRes = await fetch('http://localhost:5000/api/blockchain/blocks', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        const blocksData = await blocksRes.json();
-        if (blocksData.blocks) setHistory(blocksData.blocks);
+        const blocksRes = await api.get('/blockchain/blocks');
+        if (blocksRes.data?.blocks) setHistory(blocksRes.data.blocks);
       }
     } catch (err) {
-      setError(err.message || 'Error loading blockchain network status.');
+      setError(err.response?.data?.message || err.message || 'Error loading blockchain network status.');
     } finally {
       setLoading(false);
     }
@@ -73,11 +63,8 @@ export default function BlockchainExplorerModal({ paperId = null, onClose }) {
   const handleRunVerifyChain = async () => {
     setVerifying(true);
     try {
-      const verifyRes = await fetch('http://localhost:5000/api/blockchain/verify-chain', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const verifyData = await verifyRes.json();
-      if (verifyData.data) setVerification(verifyData.data);
+      const verifyRes = await api.get('/blockchain/verify-chain');
+      if (verifyRes.data?.data) setVerification(verifyRes.data.data);
     } catch (err) {
       console.error(err);
     } finally {
@@ -88,40 +75,44 @@ export default function BlockchainExplorerModal({ paperId = null, onClose }) {
   const getActionBadgeClass = (action) => {
     switch (action) {
       case 'GENESIS_BLOCK':
-        return 'bg-purple-500/10 text-purple-400 border-purple-500/30';
+        return 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
       case 'REGISTER':
-        return 'bg-blue-500/10 text-blue-400 border-blue-500/30';
+        return 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800';
       case 'SUBMIT_REVIEW':
-        return 'bg-amber-500/10 text-amber-400 border-amber-500/30';
+        return 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800';
       case 'APPROVE_REVIEW':
-        return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
       case 'AUTHORIZE_RELEASE':
-        return 'bg-teal-500/10 text-teal-400 border-teal-500/30';
+        return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800';
       case 'LINK_EXAM':
-        return 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30';
+        return 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800';
+      case 'FREEZE':
+      case 'CLOSE':
+        return 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800';
       default:
-        return 'bg-slate-500/10 text-slate-400 border-slate-500/30';
+        return 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn">
-      <div className="relative w-full max-w-4xl rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+      <div className="relative w-full max-w-4xl rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-purple-900/40 bg-purple-950/20 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-400">
-              <Boxes className="h-6 w-6" />
+            <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400">
+              <Boxes className="h-5 w-5" />
             </div>
             <div>
               <div className="flex items-center space-x-2">
-                <h2 className="text-lg font-bold text-white">Hyperledger Fabric Blockchain Explorer</h2>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                  {status?.channel || 'examchannel'}
-                </span>
+                <h2 className="text-base font-semibold text-slate-900 dark:text-white">Ledger Explorer</h2>
+                {status?.channel && (
+                  <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                    {status.channel}
+                  </span>
+                )}
               </div>
-              <p className="text-xs text-slate-400">
-                Immutable Ledger • Smart Contract: <span className="text-purple-300 font-mono">{status?.chaincode || 'chainguard-cc'}</span>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Immutable Audit Ledger {status?.chaincode ? `• Contract: ${status.chaincode}` : ''}
               </p>
             </div>
           </div>
@@ -169,6 +160,55 @@ export default function BlockchainExplorerModal({ paperId = null, onClose }) {
                   <span className="text-indigo-400 font-mono font-bold block truncate">{status?.consensus || 'Raft'}</span>
                 </div>
               </div>
+
+              {/* Ethereum Sepolia Testnet Proofs */}
+              {(() => {
+                const sepoliaTxs = getSavedSepoliaTxs(paperId);
+                const contractAddr = getContractAddress();
+                if (!contractAddr && sepoliaTxs.length === 0) return null;
+                return (
+                  <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-white">Ethereum Sepolia Anchors</span>
+                      {contractAddr && (
+                        <a
+                          href={`${ETHERSCAN_BASE_URL}/address/${contractAddr}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center space-x-1 text-sky-400 hover:text-sky-300 font-mono text-[11px]"
+                        >
+                          <span>Contract: {contractAddr.slice(0, 8)}...{contractAddr.slice(-6)}</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                    {sepoliaTxs.length === 0 ? (
+                      <p className="text-slate-400 text-[11px]">
+                        No Sepolia transactions recorded in this browser yet. Upload or audit a paper with MetaMask connected to anchor on Sepolia.
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5 max-h-32 overflow-y-auto">
+                        {sepoliaTxs.map((tx, i) => (
+                          <div key={i} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-900 border border-slate-800">
+                            <div className="font-mono text-[11px] text-slate-300 truncate">
+                              <span className="text-amber-400">{tx.subjectCode || tx.paperId}</span> • {tx.status} • {tx.txHash.slice(0, 14)}...
+                            </div>
+                            <a
+                              href={tx.etherscanUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center space-x-1 text-sky-400 hover:text-sky-300 shrink-0"
+                            >
+                              <span>Etherscan</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Cryptographic Ledger Continuity Banner */}
               <div className={`p-4 rounded-2xl border flex items-center justify-between ${

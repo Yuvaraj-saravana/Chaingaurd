@@ -10,33 +10,43 @@ import {
   Lock, 
   Key,
   RotateCcw,
-  Zap
+  Zap,
+  ExternalLink
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import api from '../../services/api';
+import {
+  updatePaperStatusOnSepolia,
+  getSavedSepoliaTxs,
+  getContractAddress,
+  hasMetaMask
+} from '../../services/sepoliaService';
 
 export default function IntegrityAuditModal({ paper, onClose, onRefresh }) {
-  const { token, user } = useAuth();
+  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [auditReport, setAuditReport] = useState(null);
   const [error, setError] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [actionMessage, setActionMessage] = useState(null);
+  const [sepoliaTxs, setSepoliaTxs] = useState([]);
+
+  const refreshSepoliaTxs = () => {
+    if (paper?.id) setSepoliaTxs(getSavedSepoliaTxs(paper.id));
+  };
 
   const runAudit = async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`http://localhost:5000/api/integrity/papers/${paper.id}/verify`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const data = await res.json();
-      if (data.data) {
-        setAuditReport(data.data);
+      const res = await api.get(`/integrity/papers/${paper.id}/verify`);
+      if (res.data?.data) {
+        setAuditReport(res.data.data);
       } else {
         setError('Failed to fetch cryptographic audit result.');
       }
     } catch (err) {
-      setError(err.message || 'Network error during integrity audit.');
+      setError(err.response?.data?.message || err.message || 'Network error during integrity audit.');
     } finally {
       setLoading(false);
     }
@@ -45,28 +55,49 @@ export default function IntegrityAuditModal({ paper, onClose, onRefresh }) {
   useEffect(() => {
     if (paper?.id) {
       runAudit();
+      refreshSepoliaTxs();
     }
   }, [paper]);
+
+  const handleRecordSepoliaStatus = async () => {
+    if (!auditReport) return;
+    setActionLoading(true);
+    setError(null);
+    try {
+      const statusLabel = isVerified ? 'INTEGRITY_VERIFIED' : 'TAMPER_DETECTED_FROZEN';
+      const tx = await updatePaperStatusOnSepolia({
+        paperId: paper.id,
+        subjectCode: paper.subjectCode,
+        status: statusLabel,
+        fileSha256Hash: auditReport.actualHash || auditReport.expectedHash || ''
+      });
+      refreshSepoliaTxs();
+      setActionMessage({
+        type: isVerified ? 'success' : 'danger',
+        text: `Anchored ${statusLabel} to Sepolia (TX: ${tx.txHash.slice(0, 14)}...)`
+      });
+    } catch (err) {
+      setError(err.message || 'Failed to record status on Sepolia.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   const handleSimulateTamper = async () => {
     if (!window.confirm('Simulate payload byte corruption on disk for demonstration purposes?')) return;
     setActionLoading(true);
     setActionMessage(null);
     try {
-      const res = await fetch(`http://localhost:5000/api/integrity/papers/${paper.id}/simulate-tamper`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setActionMessage({ type: 'danger', text: '⚡ TAMPERING SIMULATED: Encrypted payload bytes corrupted on disk.' });
+      const res = await api.post(`/integrity/papers/${paper.id}/simulate-tamper`);
+      if (res.data?.success) {
+        setActionMessage({ type: 'danger', text: 'Tampering simulated: Encrypted payload bytes corrupted on disk.' });
         await runAudit();
         if (onRefresh) onRefresh();
       } else {
-        setError(data.message || 'Failed to simulate tampering.');
+        setError(res.data?.message || 'Failed to simulate tampering.');
       }
     } catch (err) {
-      setError(err.message || 'Error simulating tampering.');
+      setError(err.response?.data?.message || err.message || 'Error simulating tampering.');
     } finally {
       setActionLoading(false);
     }
@@ -76,20 +107,16 @@ export default function IntegrityAuditModal({ paper, onClose, onRefresh }) {
     setActionLoading(true);
     setActionMessage(null);
     try {
-      const res = await fetch(`http://localhost:5000/api/integrity/papers/${paper.id}/restore-tamper`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setActionMessage({ type: 'success', text: '✓ RESTORED: Paper payload restored to clean state from secure vault backup.' });
+      const res = await api.post(`/integrity/papers/${paper.id}/restore-tamper`);
+      if (res.data?.success) {
+        setActionMessage({ type: 'success', text: 'Restored: Paper payload restored to clean state from secure vault backup.' });
         await runAudit();
         if (onRefresh) onRefresh();
       } else {
-        setError(data.message || 'Failed to restore paper integrity.');
+        setError(res.data?.message || 'Failed to restore paper integrity.');
       }
     } catch (err) {
-      setError(err.message || 'Error restoring paper integrity.');
+      setError(err.response?.data?.message || err.message || 'Error restoring paper integrity.');
     } finally {
       setActionLoading(false);
     }
@@ -264,6 +291,29 @@ export default function IntegrityAuditModal({ paper, onClose, onRefresh }) {
                       <span>Restore Clean Vault File</span>
                     </button>
                   </div>
+
+                  {hasMetaMask() && getContractAddress() && (
+                    <div className="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+                      <button
+                        onClick={handleRecordSepoliaStatus}
+                        disabled={actionLoading || !auditReport}
+                        className="text-xs px-3 py-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 font-medium disabled:opacity-50"
+                      >
+                        Record Audit Status on Sepolia (MetaMask)
+                      </button>
+                      {sepoliaTxs[0]?.etherscanUrl && (
+                        <a
+                          href={sepoliaTxs[0].etherscanUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center space-x-1 text-xs text-sky-400 hover:text-sky-300 font-medium"
+                        >
+                          <span>View Latest on Etherscan</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

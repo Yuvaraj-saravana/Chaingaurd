@@ -8,9 +8,16 @@ import {
   CheckCircle2, 
   AlertCircle,
   Cpu,
-  Hash
+  Hash,
+  ExternalLink,
+  Wallet
 } from 'lucide-react';
 import api from '../../services/api';
+import {
+  anchorPaperOnSepolia,
+  getContractAddress,
+  hasMetaMask
+} from '../../services/sepoliaService';
 
 export default function UploadPaperModal({ isOpen, onClose, onSuccess }) {
   const [title, setTitle] = useState('');
@@ -24,6 +31,9 @@ export default function UploadPaperModal({ isOpen, onClose, onSuccess }) {
   const [stepIndex, setStepIndex] = useState(0); // 0: input, 1: encrypting, 2: success
   const [error, setError] = useState(null);
   const [resultData, setResultData] = useState(null);
+  const [sepoliaTx, setSepoliaTx] = useState(null);
+  const [sepoliaLoading, setSepoliaLoading] = useState(false);
+  const [sepoliaError, setSepoliaError] = useState(null);
 
   if (!isOpen) return null;
 
@@ -67,9 +77,15 @@ export default function UploadPaperModal({ isOpen, onClose, onSuccess }) {
       });
 
       if (res.data.success) {
-        setResultData(res.data.paper);
+        const paper = res.data.paper;
+        setResultData(paper);
         setStepIndex(2);
-        if (onSuccess) onSuccess(res.data.paper);
+        if (onSuccess) onSuccess(paper);
+
+        // If MetaMask + Sepolia contract configured, prompt wallet anchor automatically
+        if (hasMetaMask() && getContractAddress()) {
+          handleAnchorSepolia(paper);
+        }
       }
     } catch (err) {
       const msg = err.response?.data?.message || 'Failed to encrypt and store paper.';
@@ -80,6 +96,24 @@ export default function UploadPaperModal({ isOpen, onClose, onSuccess }) {
     }
   };
 
+  const handleAnchorSepolia = async (paperObj = resultData) => {
+    if (!paperObj) return;
+    setSepoliaLoading(true);
+    setSepoliaError(null);
+    try {
+      const txRecord = await anchorPaperOnSepolia({
+        paperId: paperObj.id,
+        subjectCode: paperObj.subjectCode,
+        fileSha256Hash: paperObj.fileSha256Hash
+      });
+      setSepoliaTx(txRecord);
+    } catch (err) {
+      setSepoliaError(err.message || 'Sepolia MetaMask anchoring failed.');
+    } finally {
+      setSepoliaLoading(false);
+    }
+  };
+
   const resetForm = () => {
     setTitle('');
     setSubjectCode('');
@@ -87,6 +121,8 @@ export default function UploadPaperModal({ isOpen, onClose, onSuccess }) {
     setError(null);
     setStepIndex(0);
     setResultData(null);
+    setSepoliaTx(null);
+    setSepoliaError(null);
     onClose();
   };
 
@@ -295,6 +331,44 @@ export default function UploadPaperModal({ isOpen, onClose, onSuccess }) {
                   {resultData.fileSha256Hash}
                 </span>
               </div>
+            </div>
+
+            {/* Sepolia Blockchain Proof Card */}
+            <div className="p-3.5 rounded-xl border border-slate-800 bg-slate-950/70 text-xs space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-slate-200 flex items-center space-x-1.5">
+                  <Wallet className="h-3.5 w-3.5 text-amber-400" />
+                  <span>Ethereum Sepolia Proof</span>
+                </span>
+                {sepoliaTx ? (
+                  <a
+                    href={sepoliaTx.etherscanUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center space-x-1 text-sky-400 hover:text-sky-300 font-medium"
+                  >
+                    <span>View on Etherscan</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleAnchorSepolia(resultData)}
+                    disabled={sepoliaLoading}
+                    className="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-[11px] font-medium disabled:opacity-50"
+                  >
+                    {sepoliaLoading ? 'Confirm in MetaMask...' : 'Anchor via MetaMask'}
+                  </button>
+                )}
+              </div>
+              {sepoliaTx && (
+                <p className="font-mono text-[11px] text-emerald-400 break-all">
+                  TX: {sepoliaTx.txHash}
+                </p>
+              )}
+              {sepoliaError && (
+                <p className="text-[11px] text-rose-400">{sepoliaError}</p>
+              )}
             </div>
 
             <div className="flex justify-end">

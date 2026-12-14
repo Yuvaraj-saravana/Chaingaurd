@@ -14,6 +14,7 @@ const examRoutes = require('./routes/examRoutes');
 const accessRoutes = require('./routes/accessRoutes');
 const integrityRoutes = require('./routes/integrityRoutes');
 const blockchainRoutes = require('./routes/blockchainRoutes');
+const securityRoutes = require('./routes/securityRoutes');
 const { ensureGenesisBlock } = require('./services/blockchainService');
 
 const app = express();
@@ -47,14 +48,22 @@ app.use('/api/papers/:id', accessRoutes);
 app.use('/api/exams', examRoutes);
 app.use('/api/integrity', integrityRoutes);
 app.use('/api/blockchain', blockchainRoutes);
+app.use('/api/security', securityRoutes);
 
 // System Health Check Endpoint
 app.get('/api/health', async (req, res) => {
   try {
     // Check Database connection
     await prisma.$queryRaw`SELECT 1`;
-    const userCount = await prisma.user.count();
-    const paperCount = await prisma.questionPaper.count();
+    const userCount = await prisma.user.count({
+      where: { username: { not: 'system_genesis' } }
+    });
+    const paperCount = await prisma.questionPaper.count({
+      where: { subjectCode: { not: 'GENESIS-000' } }
+    });
+    const openAlerts = await prisma.securityAlert.count({
+      where: { status: { not: 'RESOLVED' } }
+    });
 
     res.json({
       status: 'UP',
@@ -67,7 +76,8 @@ app.get('/api/health', async (req, res) => {
         provider: 'SQLite (Prisma)',
         stats: {
           users: userCount,
-          papers: paperCount
+          papers: paperCount,
+          openAlerts
         }
       },
       blockchain: {

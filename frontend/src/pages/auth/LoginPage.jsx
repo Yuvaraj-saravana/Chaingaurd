@@ -1,68 +1,18 @@
 import React, { useState } from 'react';
-import { 
-  Shield, 
-  Lock, 
-  User, 
-  ArrowRight, 
-  AlertCircle, 
-  CheckCircle2, 
-  Key, 
-  FileText, 
-  UserCheck, 
-  Clock, 
-  ShieldAlert,
+import {
+  Shield,
+  Lock,
+  User,
+  ArrowRight,
+  AlertCircle,
   Eye,
-  EyeOff
+  EyeOff,
+  CheckCircle2,
+  FileKey2,
+  Clock
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-
-const DEMO_ACCOUNTS = [
-  {
-    role: 'SETTER',
-    title: 'Question Setter',
-    username: 'setter1',
-    password: 'Setter@123',
-    department: 'Dept of CCE',
-    icon: FileText,
-    color: 'border-blue-500/40 text-blue-400 bg-blue-500/10 hover:bg-blue-500/20'
-  },
-  {
-    role: 'REVIEWER',
-    title: 'Moderator / Reviewer',
-    username: 'reviewer1',
-    password: 'Reviewer@123',
-    department: 'Review Board',
-    icon: UserCheck,
-    color: 'border-emerald-500/40 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20'
-  },
-  {
-    role: 'CONTROLLER',
-    title: 'Exam Controller',
-    username: 'controller1',
-    password: 'Controller@123',
-    department: 'Exam Office',
-    icon: Lock,
-    color: 'border-purple-500/40 text-purple-400 bg-purple-500/10 hover:bg-purple-500/20'
-  },
-  {
-    role: 'INVIGILATOR',
-    title: 'Exam Invigilator',
-    username: 'invigilator1',
-    password: 'Invigilator@123',
-    department: 'Centre Alpha',
-    icon: Clock,
-    color: 'border-amber-500/40 text-amber-400 bg-amber-500/10 hover:bg-amber-500/20'
-  },
-  {
-    role: 'ADMIN',
-    title: 'Security Admin',
-    username: 'admin1',
-    password: 'Admin@123',
-    department: 'Cyber Infrastructure',
-    icon: ShieldAlert,
-    color: 'border-rose-500/40 text-rose-400 bg-rose-500/10 hover:bg-rose-500/20'
-  }
-];
+import ThemeToggle from '../../components/common/ThemeToggle';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -74,164 +24,171 @@ export default function LoginPage() {
 
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
-    if (!username || !password) {
-      setError('Please provide both username and password.');
+    if (!username.trim() || !password) {
+      setError('Please enter both your username and password.');
       return;
     }
     setError(null);
     setLoading(true);
     try {
-      await login(username, password);
+      await login(username.trim(), password);
     } catch (err) {
-      const msg = err.response?.data?.message || 'Login failed. Please verify credentials.';
+      const msg = err.response?.data?.message || 'Authentication failed. Please verify your credentials.';
       setError(msg);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSelectDemo = (acc) => {
-    setUsername(acc.username);
-    setPassword(acc.password);
-    setError(null);
-  };
-
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
-      {/* Background glow effects */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[700px] h-[400px] bg-sky-600/10 blur-[130px] rounded-full pointer-events-none"></div>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col lg:flex-row transition-colors duration-200">
+      {/* Top-right Theme Controls */}
+      <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20">
+        <ThemeToggle size="sm" showLabels={true} />
+      </div>
 
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center z-10 space-y-3">
-        <div className="inline-flex h-14 w-14 rounded-2xl bg-gradient-to-tr from-sky-600 to-indigo-600 items-center justify-center shadow-xl shadow-sky-500/20 border border-sky-400/40">
-          <Shield className="h-8 w-8 text-white" />
+      {/* Left Institutional Panel */}
+      <div className="hidden lg:flex lg:w-5/12 bg-slate-900 text-white p-12 flex-col justify-between border-r border-slate-800">
+        <div className="flex items-center space-x-3">
+          <div className="h-10 w-10 rounded-lg bg-blue-600 flex items-center justify-center">
+            <Shield className="h-5 w-5 text-white" />
+          </div>
+          <div>
+            <span className="font-bold tracking-tight text-xl text-white">CHAINGUARD</span>
+            <p className="text-xs text-slate-400">Examination Security Platform</p>
+          </div>
         </div>
-        <h2 className="text-3xl font-extrabold text-white tracking-tight">
-          CHAINGUARD
-        </h2>
-        <p className="text-xs text-slate-400 max-w-sm mx-auto">
-          Academic Examination Security Platform • Role-Based Cryptographic Access
+
+        <div className="space-y-6 max-w-md">
+          <h1 className="text-3xl font-bold tracking-tight text-white leading-snug">
+            Tamper-evident examination paper governance.
+          </h1>
+          <p className="text-sm text-slate-300 leading-relaxed">
+            End-to-end cryptographic protection for academic question papers from authoring through controlled examination hall release.
+          </p>
+
+          <div className="space-y-4 pt-2 border-t border-slate-800">
+            <div className="flex items-start space-x-3">
+              <FileKey2 className="h-4 w-4 text-blue-400 mt-0.5 shrink-0" />
+              <div>
+                <p className="text-sm font-medium text-white">AES-256-GCM Encrypted Vault</p>
+                <p className="text-xs text-slate-400">Per-document keys isolated from encrypted payloads.</p>
+              </div>
+            </div>
+            <div className="flex items-start space-x-3">
+              <CheckCircle2 className="h-4 w-4 text-blue-400 mt-0.5 shrink-0" />
+              <div>
+                <p className="text-sm font-medium text-white">Multi-Signature Authorization</p>
+                <p className="text-xs text-slate-400">Enforced Reviewer and Controller sign-off before scheduling.</p>
+              </div>
+            </div>
+            <div className="flex items-start space-x-3">
+              <Clock className="h-4 w-4 text-blue-400 mt-0.5 shrink-0" />
+              <div>
+                <p className="text-sm font-medium text-white">Time-Locked Release & Audit Ledger</p>
+                <p className="text-xs text-slate-400">Server-enforced access windows with immutable SHA-256 history.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p className="text-xs text-slate-500">
+          Department of Computer &amp; Communication Engineering
         </p>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-xl z-10 px-4">
-        <div className="bg-slate-900/80 backdrop-blur-xl py-8 px-6 sm:px-10 shadow-2xl rounded-2xl border border-slate-800 space-y-6">
-          {error && (
-            <div className="flex items-center space-x-3 p-3.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
-              <span>{error}</span>
+      {/* Right Sign-In Form */}
+      <div className="flex-1 flex flex-col justify-center items-center px-6 py-12 sm:px-10">
+        <div className="w-full max-w-md space-y-8">
+          <div className="lg:hidden flex items-center space-x-3 justify-center">
+            <div className="h-10 w-10 rounded-lg bg-blue-600 flex items-center justify-center">
+              <Shield className="h-5 w-5 text-white" />
             </div>
-          )}
+            <span className="font-bold tracking-tight text-2xl text-slate-900 dark:text-white">
+              CHAINGUARD
+            </span>
+          </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                Username or Institutional Email
-              </label>
-              <div className="relative rounded-lg shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
-                  <User className="h-4 w-4" />
-                </div>
-                <input
-                  type="text"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="e.g. setter1 or admin1@university.edu"
-                  className="block w-full pl-10 pr-3 py-2.5 bg-slate-950/70 border border-slate-700/80 rounded-lg text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition"
-                  required
-                />
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm p-8 space-y-6">
+            <div className="space-y-1">
+              <h2 className="text-xl font-semibold text-slate-900 dark:text-white">
+                Sign in to your account
+              </h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Use your institutional credentials to access your role workspace.
+              </p>
+            </div>
+
+            {error && (
+              <div className="flex items-start space-x-2.5 p-3.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
               </div>
-            </div>
+            )}
 
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                Password
-              </label>
-              <div className="relative rounded-lg shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
-                  <Lock className="h-4 w-4" />
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  Username or Email
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                    <User className="h-4 w-4" />
+                  </div>
+                  <input
+                    type="text"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="Enter username or email"
+                    autoComplete="username"
+                    className="block w-full pl-9 pr-3 py-2.5 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition"
+                    required
+                  />
                 </div>
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  className="block w-full pl-10 pr-10 py-2.5 bg-slate-950/70 border border-slate-700/80 rounded-lg text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 hover:text-slate-300"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
               </div>
-            </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex items-center justify-center space-x-2 py-2.5 px-4 border border-transparent rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sky-500 shadow-lg shadow-sky-600/30 transition disabled:opacity-50"
-            >
-              {loading ? (
-                <div className="h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-              ) : (
-                <>
-                  <span>Authenticate & Enter Secure Vault</span>
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </button>
-          </form>
-
-          {/* Quick Demo Credentials Autofill */}
-          <div className="border-t border-slate-800/80 pt-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Quick Demo Role Selector
-              </span>
-              <span className="text-[11px] text-sky-400 font-mono">1-Click Autofill</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {DEMO_ACCOUNTS.map((acc) => {
-                const Icon = acc.icon;
-                const isSelected = username === acc.username;
-                return (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  Password
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                    <Lock className="h-4 w-4" />
+                  </div>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter password"
+                    autoComplete="current-password"
+                    className="block w-full pl-9 pr-10 py-2.5 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition"
+                    required
+                  />
                   <button
-                    key={acc.role}
                     type="button"
-                    onClick={() => handleSelectDemo(acc)}
-                    className={`flex items-center space-x-2.5 p-2.5 rounded-lg border text-left transition ${acc.color} ${
-                      isSelected ? 'ring-2 ring-sky-500' : ''
-                    }`}
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold truncate">{acc.title}</span>
-                        {isSelected && <CheckCircle2 className="h-3.5 w-3.5 text-sky-400" />}
-                      </div>
-                      <p className="text-[10px] text-slate-400 font-mono truncate">
-                        {acc.username} / {acc.password}
-                      </p>
-                    </div>
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
-                );
-              })}
-            </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full flex items-center justify-center space-x-2 py-2.5 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 disabled:opacity-60 transition"
+              >
+                <span>{loading ? 'Signing in...' : 'Sign In'}</span>
+                {!loading && <ArrowRight className="h-4 w-4" />}
+              </button>
+            </form>
           </div>
 
-          {/* Security Features Notice */}
-          <div className="bg-slate-950/60 rounded-xl p-3 border border-slate-800 text-[11px] text-slate-400 space-y-1">
-            <div className="flex items-center space-x-1.5 text-slate-300 font-semibold">
-              <Shield className="h-3.5 w-3.5 text-sky-400" />
-              <span>Active Security Enforcement</span>
-            </div>
-            <p>
-              Brute-force protection enabled. Consecutive failed attempts automatically trigger a security incident and lock the account after 5 attempts.
-            </p>
-          </div>
+          <p className="text-center text-xs text-slate-500 dark:text-slate-400">
+            Authorized academic personnel only. All access attempts are logged.
+          </p>
         </div>
       </div>
     </div>

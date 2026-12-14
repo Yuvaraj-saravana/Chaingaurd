@@ -2,8 +2,9 @@ const fs = require('fs');
 const path = require('path');
 const { PrismaClient } = require('@prisma/client');
 const { calculateSHA256, decryptBuffer } = require('./cryptoService');
-const { getEncryptionKey } = require('./keyManagementService');
+const KeyManagementService = require('./keyManagementService');
 const prisma = new PrismaClient();
+const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:5001';
 
 function resolveEncryptedFilePath(storedPath) {
   if (!storedPath) return null;
@@ -55,7 +56,7 @@ async function verifyPaperIntegrity(paperId, userId = null, ipAddress = null) {
   // 2. Test AES-256-GCM authentication tag integrity
   if (paper.encryptionMetadata && !paper.encryptionMetadata.isRevoked) {
     try {
-      const keyBuffer = getEncryptionKey(paper.encryptionMetadata.keyReference);
+      const keyBuffer = await KeyManagementService.getKey(paperId);
       decryptBuffer(
         encryptedPayload,
         keyBuffer,
@@ -109,8 +110,7 @@ async function verifyPaperIntegrity(paperId, userId = null, ipAddress = null) {
 
     // Call AI microservice asynchronously to log anomaly
     try {
-      const fetch = (await import('node-fetch')).default;
-      await fetch('http://localhost:5001/detect-anomaly', {
+      await fetch(`${AI_SERVICE_URL}/detect-anomaly`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
